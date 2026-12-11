@@ -1,0 +1,31 @@
+# Build artifacts
+/target/
+/debug/
+/release/
+
+# Tauri build output
+/src-tauri/target/
+/src-tauri/Cargo.lock
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.vs/
+
+# Node / 前端（Tauri 内嵌静态前端，不走 Vite 构建）
+node_modules/
+dist/
+
+# Local data（SQLite、JSON 状态文件）
+#   这些是运行时生成的，不要进版本库
+crates/chat-tauri/tauri.conf.json.local
+*.db
+*.db-shm
+*.db-wal
+crates/chat-tauri/data/
+data/
+
+# OS
+.DS_Store
+Thumbs.db

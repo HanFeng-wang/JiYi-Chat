@@ -1,0 +1,23 @@
+[package]
+name = "chat-agent"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+tokio = { workspace = true }
+futures = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+chrono = { workspace = true }
+parking_lot = { workspace = true }
+arc-swap = { workspace = true }
+rusqlite = { workspace = true }
+reqwest = { workspace = true }
+async-trait = "0.1"
+regex = "1"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util", "macros"] }

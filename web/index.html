@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>极忆 Chat</title>
+<link rel="icon" type="image/svg+xml" href="jiyi-chat.svg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="window-bar">
+  <div class="window-drag-region" id="windowDragRegion" data-tauri-drag-region>
+    <img class="window-brand-mark" src="jiyi-chat.svg" alt="" aria-hidden="true">
+    <span class="window-brand-name">极忆 Chat</span>
+  </div>
+  <div class="window-actions" aria-label="窗口控制">
+    <button class="window-action" id="btnWindowMinimize" type="button" title="最小化" aria-label="最小化">─</button>
+    <button class="window-action" id="btnWindowMaximize" type="button" title="最大化" aria-label="最大化"><span id="windowMaxIcon">□</span></button>
+    <button class="window-action close" id="btnWindowClose" type="button" title="关闭" aria-label="关闭">×</button>
+  </div>
+</div>
+
+<main class="app">
+  <aside class="col convos">
+    <div class="channel-switch" id="channelSwitch">
+      <button class="channel-opt active" data-channel="direct">直接聊天</button>
+      <button class="channel-opt" data-channel="wechat">微信聊天</button>
+    </div>
+
+    <div class="convo-tools">
+      <span id="convoCount">0 个会话</span>
+      <button class="convo-new-btn" id="btnNewDirect" type="button">＋ 新会话</button>
+    </div>
+
+    <div class="convo-list" id="convoList">
+      <div class="empty-tip">暂无会话</div>
+    </div>
+
+    <div class="convo-footer">
+      <span id="convoFooter">本地直聊，不依赖微信</span>
+      <span class="dot-ok"></span>
+    </div>
+  </aside>
+
+  <section class="col col-chat">
+    <div class="col-head chat-head">
+      <div class="chat-heading">
+        <div class="col-title" id="chatTitle">极忆 Chat</div>
+        <div class="chat-subtitle" id="chatSubtitle">本地直聊 · 全部直聊共享人格记忆</div>
+      </div>
+      <div class="col-actions">
+        <span class="badge" id="chatState">待开始</span>
+        <div class="wechat-controls" id="wechatChatControls" hidden>
+          <div class="mode-switch" id="modeSwitch">
+            <label class="mode-opt active" data-mode="auto">自动回复</label>
+            <label class="mode-opt" data-mode="single">单次回复</label>
+          </div>
+          <button class="btn btn-sm" id="btnReplyOnce">回复一次</button>
+        </div>
+        <button class="btn btn-sm" id="btnClearChat">清空视图</button>
+      </div>
+    </div>
+
+    <div class="chat-list" id="chatList">
+      <div class="empty-tip">暂无消息</div>
+    </div>
+
+    <form class="chat-input-area" id="directComposer" hidden>
+      <textarea id="directInput" rows="1" maxlength="4000" placeholder="和当前人格说点什么…（Enter 发送，Shift+Enter 换行）"></textarea>
+      <button class="btn btn-primary send-btn" id="btnSendDirect" type="submit">发送</button>
+    </form>
+  </section>
+
+  <section class="col col-think">
+    <div class="col-head">
+      <div class="col-title">Agent 思考过程</div>
+      <div class="col-actions">
+        <span class="badge" id="composerBadge">就绪</span>
+        <button class="btn btn-sm" id="btnClearThink">清空</button>
+      </div>
+    </div>
+    <div class="think-list" id="thinkList">
+      <div class="empty-tip">等待触发…</div>
+    </div>
+    <div class="think-preview">
+      <div class="preview-head">
+        <span>Agent 生成回复预览</span>
+        <span class="preview-char" id="previewChar">0 字</span>
+      </div>
+      <div class="preview-text" id="preview">模型生成的回复会显示在这里…</div>
+    </div>
+  </section>
+
+  <section class="col col-status">
+    <div class="col-head">
+      <div class="col-title">人格与状态</div>
+      <div class="col-actions">
+        <button class="btn btn-sm btn-primary" id="btnTestConn">测试连接</button>
+      </div>
+    </div>
+
+    <div class="status-card persona-card">
+      <div class="persona-hero">
+        <div class="persona-avatar" id="personaAvatar">冷</div>
+        <div class="persona-copy">
+          <div class="persona-name-row">
+            <span id="personaName">冷面大哥</span>
+            <span class="source-pill" id="personaSource">内置</span>
+          </div>
+          <div class="persona-tagline" id="personaTagline">话不多，但真出事时会站你这边。</div>
+        </div>
+      </div>
+      <select class="wide-select" id="personaSelect" aria-label="选择当前会话人格"></select>
+      <div class="persona-metrics" id="personaMetrics"></div>
+      <div class="persona-actions">
+        <button class="btn btn-sm" id="btnEditPersona">编辑人格</button>
+        <button class="btn btn-sm" id="btnPersonaLibrary">人格库</button>
+        <button class="btn btn-sm btn-primary" id="btnNewPersona">新建</button>
+      </div>
+    </div>
+
+    <div class="status-card">
+      <div class="status-title">运行状态</div>
+      <div class="status-grid">
+        <div><span class="lbl">上下文</span><span id="stCtxLen">-</span></div>
+        <div><span class="lbl">三层占用</span><span id="stUsage">-</span></div>
+        <div><span class="lbl">累计消耗</span><span id="stTokens">-</span></div>
+        <div><span class="lbl">记忆窗口</span><span id="stWindow">16K</span></div>
+        <div><span class="lbl">摘要</span><span id="stSummary">-</span></div>
+      </div>
+    </div>
+
+    <div class="status-card">
+      <div class="status-title">消息处理</div>
+      <div class="status-grid">
+        <div><span class="lbl">活跃会话</span><span id="stActiveRoom">-</span></div>
+        <div><span class="lbl">防抖</span><span id="stDebounce">500 ms</span></div>
+        <div><span class="lbl">消息通道</span><span id="stChannel">直接聊天</span></div>
+        <div><span class="lbl">微信读取</span><span id="stWechatEnabled">自动</span></div>
+      </div>
+    </div>
+
+    <div class="status-card">
+      <div class="status-title">会话日志</div>
+      <div class="status-grid">
+        <div><span class="lbl">累计消息</span><span id="stTotal">-</span></div>
+        <div class="log-summary-row">
+          <span class="lbl">时间范围</span>
+          <span id="stTimeRange" class="time-range-value">-</span>
+        </div>
+      </div>
+      <div class="room-list" id="stRoomList">
+        <div class="empty-tip small">暂无数据</div>
+      </div>
+    </div>
+
+    <div class="status-card">
+      <div class="status-title">连接</div>
+      <div class="check-list" id="checkList">
+        <div class="hint">点上方「测试连接」，检查微信目录和模型服务。</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="convo-menu" id="convoMenu" role="menu" hidden>
+  <button type="button" role="menuitem" data-convo-action="rename">重命名会话</button>
+  <button type="button" role="menuitem" class="danger" data-convo-action="delete">删除会话</button>
+</div>
+
+<div class="modal-mask" id="conversationRenameModal" hidden>
+  <section class="modal-card rename-modal" role="dialog" aria-modal="true" aria-labelledby="conversationRenameTitle">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="conversationRenameTitle">重命名会话</div>
+        <div class="modal-subtitle">名称只会影响本地显示，不改动微信联系人。</div>
+      </div>
+      <button class="icon-btn" id="btnCloseRenameModal" type="button" aria-label="关闭">×</button>
+    </div>
+    <form class="rename-form" id="conversationRenameForm">
+      <label for="conversationNameInput">会话名称</label>
+      <input id="conversationNameInput" type="text" maxlength="48" autocomplete="off">
+      <div class="rename-actions">
+        <button class="btn" id="btnCancelRename" type="button">取消</button>
+        <button class="btn btn-primary" id="btnSaveRename" type="submit">保存</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<footer class="foot">
+  <span id="footStatus">检测 Tauri API…</span>
+  <span class="sep">|</span>
+  <span>极忆 Chat</span>
+  <span class="sep">|</span>
+  <span id="footVer">v2.0.1</span>
+</footer>
+
+<div class="modal-mask" id="personaModal" hidden>
+  <section class="modal-card persona-modal" role="dialog" aria-modal="true" aria-labelledby="personaModalTitle">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="personaModalTitle">人格库</div>
+        <div class="modal-subtitle">内置人格只读；复制或新建后可自由定制。</div>
+      </div>
+      <button class="icon-btn" id="btnClosePersonaModal" type="button" aria-label="关闭">×</button>
+    </div>
+
+    <div class="persona-editor-layout">
+      <aside class="persona-library">
+        <div class="library-head">
+          <span>全部人格</span>
+          <button class="btn btn-sm" id="btnLibraryNew" type="button">＋ 新建</button>
+        </div>
+        <div class="persona-library-list" id="personaLibraryList"></div>
+      </aside>
+
+      <div class="persona-form-panel">
+        <div class="form-row two-cols">
+          <label>人格 ID<input id="pId" maxlength="48" placeholder="仅字母、数字、-、_"></label>
+          <label>显示名称<input id="pName" maxlength="24" placeholder="例如：温柔学妹"></label>
+        </div>
+        <label>一句话气质<input id="pTagline" maxlength="80" placeholder="用一句话说明这个人的感觉"></label>
+        <label>身份设定<textarea id="pIdentity" rows="3" maxlength="1200" placeholder="他是谁、和用户是什么关系、如何看待对话"></textarea></label>
+        <label>说话方式<textarea id="pVoice" rows="3" maxlength="1600" placeholder="句子长度、节奏、口头习惯、关心方式"></textarea></label>
+        <label>边界<textarea id="pBoundaries" rows="2" maxlength="900" placeholder="不冒充真人、不操控、不施压等"></textarea></label>
+
+        <div class="slider-grid">
+          <label>句长<input type="range" id="pSentence" min="0" max="100"><span id="vSentence">50</span></label>
+          <label>分条倾向<input type="range" id="pMessageCount" min="0" max="100"><span id="vMessageCount">50</span></label>
+          <label>表情使用<input type="range" id="pEmoji" min="0" max="100"><span id="vEmoji">20</span></label>
+          <label>主动性<input type="range" id="pInitiative" min="0" max="100"><span id="vInitiative">50</span></label>
+          <label>幽默<input type="range" id="pHumor" min="0" max="100"><span id="vHumor">50</span></label>
+          <label>温暖<input type="range" id="pWarmth" min="0" max="100"><span id="vWarmth">50</span></label>
+          <label>角色感<input type="range" id="pRoleplay" min="0" max="100"><span id="vRoleplay">50</span></label>
+        </div>
+
+        <label>说话样例（每行一句）<textarea id="pExamples" rows="3" maxlength="1440" placeholder="只学节奏，不逐字照搬"></textarea></label>
+        <div class="form-note" id="personaFormNote">新建人格会保存到本地。</div>
+      </div>
+    </div>
+
+    <div class="modal-foot">
+      <button class="btn danger" id="btnDeletePersona" type="button" hidden>删除</button>
+      <span class="modal-foot-spacer"></span>
+      <button class="btn" id="btnCopyPersona" type="button">复制为自定义</button>
+      <button class="btn btn-primary" id="btnSavePersona" type="button">保存人格</button>
+    </div>
+  </section>
+</div>
+
+<div class="onboarding-mask license-onboarding" id="licenseOnboarding" hidden>
+  <section class="onboarding-card license-card" role="dialog" aria-modal="true" aria-labelledby="licenseOnboardingTitle">
+    <div class="onboarding-glow" aria-hidden="true"></div>
+    <header class="onboarding-head">
+      <img class="onboarding-logo" src="jiyi-chat.svg" alt="" aria-hidden="true">
+      <div>
+        <div class="onboarding-kicker">极忆系列 · 安装协议</div>
+        <div class="onboarding-product">极忆 Chat 2.0.1</div>
+      </div>
+    </header>
+    <div class="onboarding-body">
+      <h1 id="licenseOnboardingTitle">使用前，请确认许可与隐私说明</h1>
+      <p class="onboarding-intro">极忆 Chat 的聊天记录默认保存在本机；AI 回复需要调用你配置的第三方模型服务。</p>
+      <div class="license-scroll" tabindex="0">
+        <h2>一、使用许可</h2>
+        <p>请在合法、获得授权的范围内使用本软件。微信相关功能要求你对相关账号、聊天记录和联系人数据拥有访问与处理权限。</p>
+        <p>人格与角色仅用于 AI 交互，不得用于冒充真实人物、诈骗、骚扰、操控或误导他人。</p>
+        <h2>二、API Key 与模型服务</h2>
+        <p>模型调用由 <code>JIYI_API_KEY</code> 对应的第三方平台提供。聊天内容、人格设定和必要上下文可能发送至该平台，以完成你主动使用的 AI 功能。</p>
+        <p>Key 的费用、额度、账号状态和平台数据处理规则由对应服务商负责。</p>
+        <h2>三、本地数据与隐私</h2>
+        <p>会话、人格、记忆和配置默认保存在本机。微信读取与发送功能会访问本机微信窗口或数据，请仅在拥有合法权限的设备与账号上启用。</p>
+        <h2>四、免责声明</h2>
+        <p>本软件按“现状”提供。你应核验 AI 生成内容，并对发送内容、操作及使用后果负责。完整条款见应用目录中的《EULA.txt》。</p>
+      </div>
+      <label class="license-consent">
+        <input id="licenseConsentCheck" type="checkbox">
+        <span>我已阅读并同意《极忆 Chat 软件许可与使用协议》</span>
+      </label>
+      <button class="onboarding-submit" id="btnAcceptLicense" type="button" disabled>
+        <span class="submit-label">同意并继续</span>
+        <span class="submit-arrow" aria-hidden="true">→</span>
+      </button>
+    </div>
+  </section>
+</div>
+
+<div class="onboarding-mask" id="apiKeyOnboarding" hidden>
+  <section class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="apiKeyOnboardingTitle">
+    <div class="onboarding-glow" aria-hidden="true"></div>
+    <header class="onboarding-head">
+      <img class="onboarding-logo" src="jiyi-chat.svg" alt="" aria-hidden="true">
+      <div>
+        <div class="onboarding-kicker">极忆系列 · 首次启动</div>
+        <div class="onboarding-product">极忆 Chat</div>
+      </div>
+    </header>
+
+    <div class="onboarding-body">
+      <h1 id="apiKeyOnboardingTitle">正在自动连接极忆共享 API Key</h1>
+      <p class="onboarding-intro">启动时会自动检测品牌共享 Key，无需再次输入。检测成功后直接进入极忆 Chat。</p>
+
+      <div class="api-key-detection is-checking" id="apiKeyDetection" role="status" aria-live="polite">
+        <span class="api-key-detection-icon" id="apiKeyDetectionIcon" aria-hidden="true"></span>
+        <span class="api-key-detection-copy">
+          <strong id="apiKeyDetectionTitle">正在检测极忆共享 API Key…</strong>
+          <span id="apiKeyDetectionDetail">正在读取 JIYI_API_KEY，请稍候。</span>
+        </span>
+        <span class="api-key-source" id="apiKeySource" hidden></span>
+      </div>
+
+      <a class="platform-link" id="btnOpenApiPlatform" href="https://platform.qianwenai.com/home/api-keys" target="_blank" rel="noopener noreferrer" hidden>
+        <span>打开平台查看 API Key</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+
+      <div class="onboarding-error" id="apiKeyError" role="alert" hidden></div>
+      <button class="onboarding-submit" id="btnRefreshApiKey" type="button">
+        <span class="submit-label">重新检测并进入</span>
+        <span class="submit-arrow" aria-hidden="true">↻</span>
+      </button>
+
+      <div class="onboarding-note">
+        <strong>自动检测，不在界面中显示完整 Key</strong>
+        <span>会依次检查当前进程、Windows 用户变量和系统变量中的 <code>JIYI_API_KEY</code>。保存变量后点击上方按钮即可重新读取。</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
