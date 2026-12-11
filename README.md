@@ -1,101 +1,98 @@
-# 极忆 Chat 2.0.1
+# 极忆 Chat Jiyi Chat
 
-极忆 Chat 是极忆系列面向桌面端的本地 AI 聊天产品。它支持不依赖微信的直接聊天、微信好友消息处理、自动检测品牌共享 API Key，以及内置和自定义人格。
+极忆 Chat 是极忆系列面向 Windows 的桌面 AI 聊天产品。它既能像普通聊天软件一样直接对话，也能连接本机微信，读取好友消息并生成回复。直接聊天与微信聊天共用记忆体系，切换会话或接管微信消息时仍能延续对用户的理解。
 
-安装后只需配置 `JIYI_API_KEY`，无需另外安装 Node.js、Python、数据库或本地模型服务。应用会把其中需要的运行时、SQLite、前端资源和 WebView2 离线安装程序一起打进安装包；首次安装 WebView2 不需要联网，但 AI 聊天仍需要网络和有效的模型服务。
+界面使用 Tauri 2 与 Rust 构建，聊天记录、人格和长期记忆保存在本机。安装包内置 SQLite、前端资源和完整的 WebView2 离线运行时；首次安装不依赖网络下载 WebView2，但 AI 对话仍需要联网并配置有效的模型服务。
 
-## 架构
+## 两种聊天方式，共用一套记忆
 
-```
-┌─ chat-agent (核心库) ───────────────────────────────┐
-│                                                      │
-│  SteadyLockPipeline (稳定-锁定两阶段、可打断)       │
-│   ├─ 稳定阶段：debounce 判定"无新消息"才锁定        │
-│   │   ├─ SceneRouter      (场景分类，7 类)          │
-│   │   ├─ IntentAnalyzer   (主模型，意图+情绪+心理)  │
-│   │   ├─ MemoryLayer      (5 层记忆)               │
-│   │   └─ GroupDedup       (群聊去重)               │
-│   └─ 锁定阶段：ReplyGenerator 生成回复              │
-│                                                      │
-│  MemoryLayer                                          │
-│   ├─ ContextBuffer       (32k 窗口 + 轮转)          │
-│   ├─ ConversationLogStore(SQLite 追加 + timestamp)   │
-│   ├─ SessionSummarizer   (摘要压缩)                 │
-│   ├─ PreferenceStore     (用户偏好 JSON)            │
-│   └─ FactStore           (长期事实 JSON)            │
-│                                                      │
-│  模型层（留空，用户注入）                            │
-│   ├─ IntentAnalyzer trait  (意图分析)               │
-│   └─ ReplyGenerator trait  (聊天回复)               │
-│                                                      │
-│  微信接口（留空，用户填路径/key）                    │
-│   ├─ WxDbReader           (SQLite 增量读取)          │
-│   └─ WxSender             (UIAutomation 发送)        │
-└──────────────────────────────────────────────────────┘
+* **直接聊天**：打开应用即可新建会话并开始对话，不需要先建立微信连接。会话默认命名为“新会话 N”，支持重命名和删除。
+* **微信好友聊天**：自动检测本机微信环境，读取指定好友的新消息，在安全间隔后生成并发送回复，适合需要持续值守的联系人。
+* **共享记忆**：直接聊天和微信聊天使用同一套用户事实、偏好、习惯及对话摘要；记忆不再局限于单次会话或单次微信轮询。
+* **会话维护**：可在侧栏重命名、删除会话，也可通过会话菜单快速操作；重复会话和历史记录会被归一化处理。
 
-┌─ chat-tauri (Tauri 壳) ──────────────────────────────┐
-│   invoke 桥接: push_message / think_once /            │
-│   wechat_start_poll / wechat_stop_poll /             │
-│   pipeline_status / store_status / ping               │
-└──────────────────────────────────────────────────────┘
-```
+## 不只是固定预设，人格可以自定义
 
-## 开发与打包
+* **内置人格**：随应用提供多种风格鲜明、适合日常聊天的人格预设。
+* **人格定制**：可以调整角色背景、说话方式、关系设定和回复边界，形成自己的长期聊天角色。
+* **自然回复**：结合近期上下文、长期记忆、当前场景和情绪状态生成回复，减少机械复读和跨会话遗忘。
+* **本地保存**：人格配置与会话记忆保存在本机，并遵循同一套数据清理与备份逻辑。
 
-```bash
-# 安装 Rust + Tauri 工具链
-rustup default stable
-cargo install tauri-cli
+## 安装后即可使用
 
-# 开发模式（内嵌 mock 微信轮询，每 2s 吐一条）
-cd crates/chat-tauri
-cargo tauri dev
+| 组件 | 安装包内置情况 |
+| --- | --- |
+| 应用本体与网页界面 | 已内置 |
+| Rust 运行时依赖与 SQLite | 已内置，无需另装数据库 |
+| Microsoft WebView2 | 已内置完整离线安装程序，首次安装无需联网下载 |
+| Node.js、Python | 无需安装 |
+| AI 模型服务 | 需要网络、有效的 `JIYI_API_KEY` 和可用模型服务 |
 
-# Windows 安装包（NSIS）
-cd crates/chat-tauri
-cargo tauri build --bundles nsis
-```
+## 首次配置
 
-安装包输出到 `target/release/bundle/nsis/`。
-
-## API Key
-
-极忆系列产品统一读取 `JIYI_API_KEY`。首次启动会自动依次检查当前进程、Windows 用户变量和系统变量；检测成功后直接进入应用，不会在界面中显示完整 Key。
+极忆系列产品统一从环境变量 `JIYI_API_KEY` 读取共享密钥。应用首次启动会先展示使用协议，确认后自动检测 Windows 进程、用户级和系统级环境变量；已经配置过极忆系列其他产品时无需重复输入。
 
 ```powershell
 [Environment]::SetEnvironmentVariable('JIYI_API_KEY', '<你的 API Key>', 'User')
 ```
 
-设置后重新启动极忆 Chat。模型端点、模型名和上下文窗口保存在应用配置中，API Key 不写入项目源码或聊天数据。
+设置后重新启动极忆 Chat。模型端点、模型名称和上下文窗口在应用配置中维护；API Key 不写入源码、README 或聊天记录。
 
-首次启动会先显示极忆 Chat 使用协议；确认后才会自动检测 API Key。协议同时也作为安装包许可内容随安装程序分发。
+## v2.0.1 更新说明
 
-## 模型配置
+* **完整内置 WebView2**：安装器由在线引导模式切换为 Microsoft WebView2 Evergreen 离线安装模式，目标电脑即使无法访问微软下载地址也能完成运行时安装。
+* **品牌统一**：应用标题、安装程序、窗口图标、任务栏图标和 README 统一为“极忆 Chat”品牌。
+* **双聊天模式**：支持直接聊天和微信好友聊天，并让两部分共享记忆。
+* **人格与会话管理**：增加人格定制、会话快速改名与删除，修复重复会话和记忆串扰问题。
+* **极忆共享 Key**：加入 `JIYI_API_KEY` 自动检测，配置一次即可供极忆系列产品共同使用。
+* **窗口体验**：使用品牌化无标题栏窗口，同时保留最大化、最小化和关闭按钮，并修复双击标题区域缩放行为。
 
-- `intent_model` —— 意图 + 心理分析（小模型就行）
-- `reply_model`  —— 聊天回复生成（大模型，32k 上下文）
-- `summarizer_model` —— 摘要压缩（最小模型）
-- `context_window` —— 32768
+## 下载安装
 
-## 微信接入
+前往 **[Releases 发布页](../../releases/tag/v2.0.1)**，下载：
 
-- **SQLite 增量读取**：填 `wechat_files` 路径 + `decrypt_key_hex`（AES-256-CBC 解密 key）
-- **UIAutomation 发送**：默认 `WeChatMainWndForPC`，UI Automation TreeWalker 找联系人 → 聚焦 → 粘贴 + Enter
+| 下载文件 | 使用方式 |
+| --- | --- |
+| `Jiyi-Chat_2.0.1_x64-setup.exe` | **推荐**。Windows 10 / 11 x64 安装包，内置 WebView2 离线运行时 |
+| 源码仓库（本页） | 使用 Rust 与 Tauri 工具链自行编译 |
 
-## 人格
+安装包当前未进行商业代码签名，Windows SmartScreen 可能显示“未知发布者”。请从本仓库的 Releases 页面下载，并核对页面公布的 SHA256。
 
-**外冷内热的大哥哥**。外冷：句子短、陈述句多、不用软萌词。内热：emo 时主动关心、冲突时劝架拉偏架、记得对方重要日期。
+## 从源码构建
 
-## 设计取舍
+需要 Windows 10 / 11 x64、Rust stable 和 Tauri CLI。
 
-聊天场景与通用编程助手的需求差异很大，管线在此做了以下取舍：
+```powershell
+git clone https://github.com/HanFeng-wang/JiYi-Chat.git
+cd JiYi-Chat
+cargo install tauri-cli
+cd crates\chat-tauri
+cargo tauri build --bundles nsis
+```
 
-| 项目 | 选择 | 原因 |
-|---|---|---|
-| 记忆层 | 32k 上下文窗口轮转 + SQLite 追加式对话日志 | 单人聊天有连续上下文，不需要向量检索 |
-| 路由 | 7 类场景分类器（闲聊 / 求助 / emo / 群聊 / 日程 / 系统 / 其他） | 聊天意图集中，单一分类器够用 |
-| 并发 | SteadyLockPipeline（稳定-锁定两阶段） | 微信消息会连续涌入，必须 debounce 避免被打断 |
-| 模型 | 小模型做意图/心理分析 + 大模型做回复生成 | 小模型够快、够省 token；回复才需要大模型 |
-| 审计 | 无（用户本机数据，不对外） | 聊天记录是隐私数据，哈希链审计属于过度设计 |
-| 调度 | 无 Planner / Coder / Diagnoser 三模型管线 | 聊天不需要规划任务、生成代码、诊断故障 |
-| 数据库 | 仅 SQLite 追加 + timestamp | 对话日志天然 append-only，写入线程独立即可，不需要事务调度 |
+安装包输出到 `target/release/bundle/nsis/`。构建离线安装器时，Tauri 会下载 WebView2 Standalone Installer 并把它打进 NSIS 包。
+
+## 隐私与安全
+
+* **消息会发送给模型服务商**：为了生成回复，当前对话内容、必要上下文、人格设定和相关记忆会发送到 `JIYI_API_KEY` 所对应的第三方模型平台。请勿向不可信端点发送账号密码、证件、财务信息等高度敏感内容。
+* **本机存储**：会话、人格、记忆和配置默认保存在本机应用数据目录。应用不内置用于收集聊天记录的自有上传后台。
+* **API Key**：只从环境变量读取，不在界面中显示完整 Key，也不写入仓库或聊天数据库。不要把 Key 贴在 Issue、日志或截图中。
+* **微信访问**：微信功能依赖本机微信数据和 Windows UI 自动化，不是微信官方机器人接口。请只处理自己有权访问的账号与消息，并遵守微信平台规则；微信客户端更新后自动化功能可能需要适配。
+* **卸载不等于清除数据**：卸载应用不会自动删除全部会话与记忆，如需彻底清理，请在卸载前删除应用数据和本地配置。
+* **AI 输出需核验**：模型可能生成不准确或不合规内容，发送前应确认接收对象和消息内容。
+
+完整条款见 [EULA.txt](EULA.txt)。
+
+## 项目结构
+
+```text
+chat-agent/   记忆、人格、模型调用、消息管线与微信接口
+chat-tauri/   Tauri 桌面壳、窗口控制、本地存储和安装配置
+web/          内嵌聊天界面
+```
+
+核心处理顺序为：消息稳定与去重 → 场景和意图分析 → 记忆召回 → 人格化回复生成 → 本地记录与发送。
+
+---
+
+如果极忆 Chat 对你有帮助，欢迎点一个 **Star**。
